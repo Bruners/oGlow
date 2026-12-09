@@ -1,28 +1,46 @@
--- TODO:
---  - Write a description.
+local _, ns = ...
+local Glow = ns.Glow
+local L = ns.L
 
 local _E
 local hook
+local merchantButtons = {}
+
+local function getMerchantButton(i)
+	local slotFrame = merchantButtons[i]
+	if(not slotFrame) then
+		slotFrame = _G['MerchantItem' .. i .. 'ItemButton']
+		merchantButtons[i] = slotFrame
+	end
+	return slotFrame
+end
 
 local update = function()
-	if(MerchantFrame:IsShown()) then
-		if(MerchantFrame.selectedTab == 1) then
-			for i=1, MERCHANT_ITEMS_PER_PAGE do
-				local index = (((MerchantFrame.page - 1) * MERCHANT_ITEMS_PER_PAGE) + i)
-				local itemLink = GetMerchantItemLink(index)
-				local slotFrame = _G['MerchantItem' .. i .. 'ItemButton']
+	if(not MerchantFrame or (not MerchantFrame:IsShown() and _E)) then return end
 
-				oGlow:CallFilters('merchant', slotFrame, _E and itemLink)
+	if(MerchantFrame.selectedTab == 1) then
+		local perPage = MERCHANT_ITEMS_PER_PAGE or 10
+		for i=1, perPage do
+			local index = ((((MerchantFrame.page or 1) - 1) * perPage) + i)
+			local itemLink = _E and GetMerchantItemLink(index)
+			local slotFrame = getMerchantButton(i)
+
+			if(slotFrame) then
+				Glow:CallFilters('merchant', slotFrame, itemLink)
 			end
+		end
 
-			local buyBackLink = GetBuybackItemLink(GetNumBuybackItems())
-			oGlow:CallFilters('merchant', MerchantBuyBackItemItemButton, _E and buyBackLink)
-		else
-			for i=1, BUYBACK_ITEMS_PER_PAGE do
-				local itemLink = GetBuybackItemLink(i)
-				local slotFrame = _G['MerchantItem' .. i .. 'ItemButton']
+		if(MerchantBuyBackItemItemButton) then
+			local buyBackLink = _E and GetBuybackItemLink(GetNumBuybackItems())
+			Glow:CallFilters('merchant', MerchantBuyBackItemItemButton, buyBackLink)
+		end
+	else
+		for i=1, BUYBACK_ITEMS_PER_PAGE or 12 do
+			local itemLink = _E and GetBuybackItemLink(i)
+			local slotFrame = getMerchantButton(i)
 
-				oGlow:CallFilters('merchant', slotFrame, _E and itemLink)
+			if(slotFrame) then
+				Glow:CallFilters('merchant', slotFrame, itemLink)
 			end
 		end
 	end
@@ -36,7 +54,12 @@ local enable = function(self)
 			if(_E) then return update(...) end
 		end
 
-		hooksecurefunc('MerchantFrame_Update', hook)
+		if(MerchantFrame_Update) then
+			hooksecurefunc('MerchantFrame_Update', hook)
+		end
+		if(MerchantFrame_UpdateItemQualityBorders) then
+			hooksecurefunc('MerchantFrame_UpdateItemQualityBorders', hook)
+		end
 	end
 end
 
@@ -44,4 +67,4 @@ local disable = function(self)
 	_E = nil
 end
 
-oGlow:RegisterPipe('merchant', enable, disable, update, 'Vendor frame', nil)
+Glow:RegisterPipe('merchant', enable, disable, update, L.PIPE_MERCHANT_NAME, L.PIPE_MERCHANT_DESC)

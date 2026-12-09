@@ -1,0 +1,41 @@
+## Interface: 16001
+## Title: Glow
+## Author: Haste, Bruners
+## Version: @project-version@
+## SavedVariables: GlowDB
+## X-eMail: bruners@gmail.com
+## Notes: Make your shiny items... glow in the dark!
+## IconTexture: Interface\AddOns\Glow\media\icon.tga
+## X-Curse-Project-ID: 1859360
+## OptionalDeps: Baganator, Bagnon, BetterBags
+
+locales\base.lua
+
+init.lua
+event.lua
+pipe.lua
+filter.lua
+display.lua
+colors.lua
+glow.lua
+
+ui\settings.lua
+
+pipes\bags.lua
+pipes\baganator.lua
+pipes\bagnon.lua
+pipes\betterbags.lua
+pipes\char.lua
+pipes\inspect.lua
+pipes\bank.lua
+pipes\gbank.lua
+pipes\trade.lua
+pipes\tradeskill.lua
+pipes\merchant.lua
+pipes\mail.lua
+pipes\char-flyout.lua
+pipes\loot.lua
+
+displays\border.lua
+
+filters\quality.lua

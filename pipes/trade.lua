@@ -1,21 +1,40 @@
+local _, ns = ...
+local Glow = ns.Glow
+local L = ns.L
+
 local _E
+local hook
+local playerButtons = {}
+local targetButtons = {}
 
 local player = function(self, event, index)
-	local slotFrame = _G["TradePlayerItem"..index.."ItemButton"]
-	local slotLink = GetTradePlayerItemLink(index)
+	local slotFrame = playerButtons[index]
+	if(not slotFrame) then
+		slotFrame = _G["TradePlayerItem"..index.."ItemButton"]
+		playerButtons[index] = slotFrame
+	end
+	if(not slotFrame) then return end
 
-	self:CallFilters('trade', slotFrame, _E and slotLink)
+	local slotLink = _E and GetTradePlayerItemLink(index)
+	Glow:CallFilters('trade', slotFrame, slotLink)
 end
 
 local target = function(self, event, index)
-	local slotFrame = _G["TradeRecipientItem"..index.."ItemButton"]
-	local slotLink = GetTradeTargetItemLink(index)
+	local slotFrame = targetButtons[index]
+	if(not slotFrame) then
+		slotFrame = _G["TradeRecipientItem"..index.."ItemButton"]
+		targetButtons[index] = slotFrame
+	end
+	if(not slotFrame) then return end
 
-	self:CallFilters('trade', slotFrame, _E and slotLink)
+	local slotLink = _E and GetTradeTargetItemLink(index)
+	Glow:CallFilters('trade', slotFrame, slotLink)
 end
 
 local update = function(self)
-	for i=1, MAX_TRADE_ITEMS or 8 do
+	if(not TradeFrame or (not TradeFrame:IsShown() and _E)) then return end
+
+	for i=1, MAX_TRADE_ITEMS or 7 do
 		player(self, nil, i)
 		target(self, nil, i)
 	end
@@ -23,6 +42,20 @@ end
 
 local enable = function(self)
 	_E = true
+
+	if(not hook) then
+		if(TradeFrame_UpdatePlayerItem) then
+			hooksecurefunc('TradeFrame_UpdatePlayerItem', function(id)
+				if(_E and id) then player(Glow, nil, id) end
+			end)
+		end
+		if(TradeFrame_UpdateTargetItem) then
+			hooksecurefunc('TradeFrame_UpdateTargetItem', function(id)
+				if(_E and id) then target(Glow, nil, id) end
+			end)
+		end
+		hook = true
+	end
 
 	self:RegisterEvent('TRADE_UPDATE', update)
 	self:RegisterEvent('TRADE_SHOW', update)
@@ -39,4 +72,4 @@ local disable = function(self)
 	self:UnregisterEvent("TRADE_TARGET_ITEM_CHANGED", target)
 end
 
-oGlow:RegisterPipe('trade', enable, disable, update, 'Trade frame', nil)
+Glow:RegisterPipe('trade', enable, disable, update, L.PIPE_TRADE_NAME, L.PIPE_TRADE_DESC)

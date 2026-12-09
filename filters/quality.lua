@@ -1,32 +1,55 @@
-local threshold
+local _, ns = ...
+local Glow = ns.Glow
+local L = ns.L
+
+local select = select
+local GetItemQualityByID = C_Item.GetItemQualityByID
+local GetItemInfo = C_Item.GetItemInfo
+
+local threshold = 1
+
+local function getItemQuality(itemLink)
+	local itemQuality = GetItemQualityByID(itemLink)
+	if(itemQuality == nil) then
+		itemQuality = select(3, GetItemInfo(itemLink))
+	end
+	return itemQuality
+end
 
 local quality = function(...)
-	local quality = -1
+	local count = select('#', ...)
+	if(count == 1) then
+		local itemLink = ...
+		local itemQuality = itemLink and getItemQuality(itemLink)
+		if(itemQuality and itemQuality > threshold) then
+			return itemQuality
+		end
+		return
+	end
 
-	for i=1, select('#', ...) do
+	local best = -1
+	for i=1, count do
 		local itemLink = select(i, ...)
-
 		if(itemLink) then
-			local _, _, itemQuality = GetItemInfo(itemLink)
-
-			if(itemQuality) then
-				quality = math.max(quality, itemQuality)
+			local itemQuality = getItemQuality(itemLink)
+			if(itemQuality and itemQuality > best) then
+				best = itemQuality
 			end
 		end
 	end
 
-	if(quality > threshold) then
-		return quality
+	if(best > threshold) then
+		return best
 	end
 end
 
-oGlow:RegisterOptionCallback(function(db)
-	local filters = db.FilterSettings
-	if(filters and filters.quality) then
+Glow:RegisterOptionCallback(function(db)
+	local filters = db and db.FilterSettings
+	if(filters and filters.quality ~= nil) then
 		threshold = filters.quality
 	else
 		threshold = 1
 	end
 end)
 
-oGlow:RegisterFilter('Quality border', 'Border', quality, [[Adds a border to the icons, indicating the quality the items have.]])
+Glow:RegisterFilter('Quality border', 'Border', quality, L.FILTER_QUALITY_DESC, L.FILTER_QUALITY_NAME)

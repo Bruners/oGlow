@@ -1,22 +1,44 @@
 local name, ns = ...
-local oGlow = ns.oGlow
+local Glow = ns.Glow
 
-local argcheck = oGlow.argcheck
+local argcheck = Glow.argcheck
 
 local eventFrame = CreateFrame'Frame'
 eventFrame:SetScript('OnEvent', function(self, event, ...)
-	return oGlow[event](oGlow, event, ...)
+	return Glow[event](Glow, event, ...)
 end)
+
+local dispatchScratch = {}
+local dispatchInUse = false
 
 local eventMetatable = {
 	__call = function(funcs, self, ...)
-		for _, func in next, funcs do
+		-- Snapshot using a scratch table (falling back on re-entrant dispatch)
+		-- so UnregisterEvent/RegisterEvent inside a listener never skips siblings.
+		local reentrant = dispatchInUse
+		local snapshot = reentrant and {} or dispatchScratch
+		local count = #funcs
+		for i = 1, count do
+			snapshot[i] = funcs[i]
+		end
+
+		if(not reentrant) then
+			dispatchInUse = true
+		end
+
+		for i = 1, count do
+			local func = snapshot[i]
+			snapshot[i] = nil
 			func(self, ...)
+		end
+
+		if(not reentrant) then
+			dispatchInUse = false
 		end
 	end,
 }
 
-function oGlow:RegisterEvent(event, func)
+function Glow:RegisterEvent(event, func)
 	argcheck(event, 2, 'string')
 
 	if(type(func) == 'string' and type(self[func]) == 'function') then
@@ -41,18 +63,18 @@ function oGlow:RegisterEvent(event, func)
 		if(type(func) == 'function') then
 			self[event] = func
 		elseif(not self[event]) then
-			return error("Handler for event [%s] does not exist.", event)
+			return error(("Handler for event [%s] does not exist."):format(event))
 		end
 
 		eventFrame:RegisterEvent(event)
 	end
 end
 
-function oGlow:IsEventRegistered(event)
+function Glow:IsEventRegistered(event)
 	return eventFrame:IsEventRegistered(event)
 end
 
-function oGlow:UnregisterEvent(event, func)
+function Glow:UnregisterEvent(event, func)
 	argcheck(event, 2, 'string')
 
 	local curev = self[event]
@@ -66,6 +88,7 @@ function oGlow:UnregisterEvent(event, func)
 					local _, handler = next(curev)
 					self[event] = handler
 				elseif(n == 0) then
+					self[event] = nil
 					eventFrame:UnregisterEvent(event)
 				end
 

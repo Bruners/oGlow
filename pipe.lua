@@ -1,22 +1,24 @@
 local _, ns = ...
-local oGlow = ns.oGlow
+local Glow = ns.Glow
 
 local pipesTable = {}
 local numPipes = 0
 
-local argcheck = oGlow.argcheck
+local argcheck = Glow.argcheck
 
-function oGlow:RegisterPipe(pipe, enable, disable, update, name, desc)
+function Glow:RegisterPipe(pipe, enable, disable, update, name, desc, defaultEnabled, group)
 	argcheck(pipe, 2, 'string')
 	argcheck(enable, 3, 'function')
 	argcheck(disable, 4, 'function', 'nil')
 	argcheck(update, 5, 'function')
 	argcheck(name, 6, 'string', 'nil')
 	argcheck(desc, 7, 'string', 'nil')
+	argcheck(defaultEnabled, 8, 'boolean', 'nil')
+	argcheck(group, 9, 'string', 'nil')
 
 	-- Silently fail.
 	if(pipesTable[pipe]) then
-		return nil, string.format('Pipe [%s] is already registered.')
+		return nil, string.format('Pipe [%s] is already registered.', pipe)
 	else
 		numPipes = numPipes + 1
 
@@ -26,6 +28,8 @@ function oGlow:RegisterPipe(pipe, enable, disable, update, name, desc)
 			name = name;
 			update = update;
 			desc = desc;
+			defaultEnabled = (defaultEnabled ~= false);
+			group = group or 'frames';
 		}
 	end
 
@@ -36,16 +40,16 @@ do
 	local function iter(_, n)
 		local n, t = next(pipesTable, n)
 		if(t) then
-			return n, t.isActive, t.name, t.desc
+			return n, t.isActive, t.name, t.desc, t.defaultEnabled, t.group
 		end
 	end
 
-	function oGlow.IteratePipes()
+	function Glow.IteratePipes()
 		return iter, nil, nil
 	end
 end
 
-function oGlow:EnablePipe(pipe)
+function Glow:EnablePipe(pipe)
 	argcheck(pipe, 2, 'string')
 
 	local ref = pipesTable[pipe]
@@ -53,13 +57,15 @@ function oGlow:EnablePipe(pipe)
 		ref.enable(self)
 		ref.isActive = true
 
-		oGlowDB.EnabledPipes[pipe] = true
+		if(GlowDB and GlowDB.EnabledPipes) then
+			GlowDB.EnabledPipes[pipe] = true
+		end
 
 		return true
 	end
 end
 
-function oGlow:DisablePipe(pipe)
+function Glow:DisablePipe(pipe)
 	argcheck(pipe, 2, 'string')
 
 	local ref = pipesTable[pipe]
@@ -67,19 +73,22 @@ function oGlow:DisablePipe(pipe)
 		if(ref.disable) then ref.disable(self) end
 		ref.isActive = nil
 
-		oGlowDB.EnabledPipes[pipe] = nil
+		if(GlowDB and GlowDB.EnabledPipes) then
+			GlowDB.EnabledPipes[pipe] = nil
+		end
 
 		return true
 	end
 end
 
-function oGlow:IsPipeEnabled(pipe)
+function Glow:IsPipeEnabled(pipe)
 	argcheck(pipe, 2, 'string')
 
-	return pipesTable[pipe].isActive
+	local ref = pipesTable[pipe]
+	return ref and ref.isActive
 end
 
-function oGlow:UpdatePipe(pipe)
+function Glow:UpdatePipe(pipe)
 	argcheck(pipe, 2, 'string')
 
 	local ref = pipesTable[pipe]
@@ -90,7 +99,7 @@ function oGlow:UpdatePipe(pipe)
 	end
 end
 
-function oGlow:GetNumPipes()
+function Glow:GetNumPipes()
 	return numPipes
 end
 

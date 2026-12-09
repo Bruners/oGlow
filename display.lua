@@ -1,12 +1,12 @@
 local _, ns = ...
-local oGlow = ns.oGlow
-local argcheck = oGlow.argcheck
+local Glow = ns.Glow
+local argcheck = Glow.argcheck
 
 local displaysTable = {}
 
 --[[ Display API ]]
 
-function oGlow:RegisterDisplay(name, display)
+function Glow:RegisterDisplay(name, display)
 	argcheck(name, 2, 'string')
 	argcheck(display, 3, 'function')
 

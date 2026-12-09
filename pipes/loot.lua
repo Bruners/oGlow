@@ -1,18 +1,21 @@
+local _, ns = ...
+local Glow = ns.Glow
+local L = ns.L
+
 local hook
 local _E
 
 local update = function()
-	if(LootFrame:IsShown() and oGlow:IsPipeEnabled'loot') then
-		for i=1, LOOTFRAME_NUMBUTTONS or 4 do
-			local slotFrame = _G['LootButton' .. i]
-			local slot = slotFrame.slot
+	if(not LootFrame or not LootFrame.ScrollBox) then return end
 
-			local itemLink
-			if(slot) then
-				itemLink = GetLootSlotLink(slot)
+	if(LootFrame:IsShown() or not _E) then
+		for _, frame in LootFrame.ScrollBox:EnumerateFrames() do
+			if(frame.Item and frame.GetSlotIndex) then
+				local slotIndex = frame:GetSlotIndex()
+				local itemLink = _E and slotIndex and GetLootSlotLink(slotIndex)
+
+				Glow:CallFilters('loot', frame.Item, itemLink)
 			end
-
-			oGlow:CallFilters('loot', slotFrame, _E and itemLink)
 		end
 	end
 end
@@ -20,10 +23,10 @@ end
 local enable = function(self)
 	_E = true
 
-	if(not hook) then
-		LootFrameUpButton:HookScript("OnClick", update)
-		LootFrameDownButton:HookScript("OnClick", update)
-
+	if(not hook and LootFrame and LootFrame.ScrollBox and ScrollBoxListMixin and ScrollBoxListMixin.Event) then
+		LootFrame.ScrollBox:RegisterCallback(ScrollBoxListMixin.Event.OnUpdate, function()
+			if(_E) then update() end
+		end, Glow)
 		hook = true
 	end
 
@@ -40,4 +43,4 @@ local disable = function(self)
 	self:UnregisterEvent('LOOT_SLOT_CHANGED', update)
 end
 
-oGlow:RegisterPipe('loot', enable, disable, update, 'Loot frame', nil)
+Glow:RegisterPipe('loot', enable, disable, update, L.PIPE_LOOT_NAME, L.PIPE_LOOT_DESC)

@@ -1,21 +1,22 @@
 local _, ns = ...
-local oGlow = ns.oGlow
+local Glow = ns.Glow
 
-local argcheck = oGlow.argcheck
+local argcheck = Glow.argcheck
 local pipesTable = ns.pipesTable
 
 local filtersTable = {}
 local activeFilters = {}
 local numFilters = 0
 
-function oGlow:RegisterFilter(name, type, filter, desc)
+function Glow:RegisterFilter(name, type, filter, desc, displayName)
 	argcheck(name, 2, 'string')
 	argcheck(type, 3, 'string')
 	argcheck(filter, 4, 'function')
 	argcheck(desc, 5, 'string', 'nil')
+	argcheck(displayName, 6, 'string', 'nil')
 
 	if(filtersTable[name]) then return nil, 'Filter function is already registered.' end
-	filtersTable[name] = {type, filter, name, desc}
+	filtersTable[name] = {type, filter, name, desc, displayName or name}
 
 	numFilters = numFilters + 1
 
@@ -26,51 +27,54 @@ do
 	local function iter(_, n)
 		local n, t = next(filtersTable, n)
 		if(t) then
-			return n, t[1], t[4]
+			return n, t[1], t[4], t[5]
 		end
 	end
 
-	function oGlow.IterateFilters()
+	function Glow.IterateFilters()
 		return iter, nil, nil
 	end
 end
 
 -- TODO: Validate that the display we try to use actually exists.
-function oGlow:RegisterFilterOnPipe(pipe, filter)
+function Glow:RegisterFilterOnPipe(pipe, filter)
 	argcheck(pipe, 2, 'string')
 	argcheck(filter, 3, 'string')
 
 	if(not pipesTable[pipe]) then return nil, 'Pipe does not exist.' end
 	if(not filtersTable[filter]) then return nil, 'Filter does not exist.' end
 
-	-- XXX: Clean up this logic.
+	local filterTable = filtersTable[filter]
+	local display = filterTable[1]
+
 	if(not activeFilters[pipe]) then
-		local filterTable = filtersTable[filter]
-		local display = filterTable[1]
 		activeFilters[pipe] = {}
-		activeFilters[pipe][display] = {}
-		table.insert(activeFilters[pipe][display], filterTable)
-	else
-		local filterTable = filtersTable[filter]
-		local ref = activeFilters[pipe][filterTable[1]]
+	end
 
-		for _, func in next, ref do
-			if(func == filter) then
-				return nil, 'Filter function is already registered.'
-			end
+	local ref = activeFilters[pipe][display]
+	if(not ref) then
+		ref = {}
+		activeFilters[pipe][display] = ref
+	end
+
+	for _, func in next, ref do
+		if(func == filterTable) then
+			return nil, 'Filter function is already registered.'
 		end
-		table.insert(ref, filterTable)
 	end
+	table.insert(ref, filterTable)
 
-	if(not oGlowDB.EnabledFilters[filter]) then
-		oGlowDB.EnabledFilters[filter] = {}
+	if(GlowDB and GlowDB.EnabledFilters) then
+		if(not GlowDB.EnabledFilters[filter]) then
+			GlowDB.EnabledFilters[filter] = {}
+		end
+		GlowDB.EnabledFilters[filter][pipe] = true
 	end
-	oGlowDB.EnabledFilters[filter][pipe] = true
 
 	return true
 end
 
-oGlow.IterateFiltersOnPipe = function(pipe)
+Glow.IterateFiltersOnPipe = function(pipe)
 	local t = activeFilters[pipe]
 	return coroutine.wrap(function()
 		if(t) then
@@ -83,21 +87,23 @@ oGlow.IterateFiltersOnPipe = function(pipe)
 	end)
 end
 
-function oGlow:UnregisterFilterOnPipe(pipe, filter)
+function Glow:UnregisterFilterOnPipe(pipe, filter)
 	argcheck(pipe, 2, 'string')
 	argcheck(filter, 3, 'string')
 
 	if(not pipesTable[pipe]) then return nil, 'Pipe does not exist.' end
 	if(not filtersTable[filter]) then return nil, 'Filter does not exist.' end
 
-	--- XXX: Be more defensive here.
 	local filterTable = filtersTable[filter]
-	local ref = activeFilters[pipe][filterTable[1]]
+	local pipeFilters = activeFilters[pipe]
+	local ref = pipeFilters and pipeFilters[filterTable[1]]
 	if(ref) then
 		for k, func in next, ref do
 			if(func == filterTable) then
 				table.remove(ref, k)
-				oGlowDB.EnabledFilters[filter][pipe] = nil
+				if(GlowDB and GlowDB.EnabledFilters and GlowDB.EnabledFilters[filter]) then
+					GlowDB.EnabledFilters[filter][pipe] = nil
+				end
 
 				return true
 			end
@@ -105,7 +111,25 @@ function oGlow:UnregisterFilterOnPipe(pipe, filter)
 	end
 end
 
-function oGlow:GetNumFilters()
+function Glow:IsFilterRegisteredOnPipe(pipe, filter)
+	argcheck(pipe, 2, 'string')
+	argcheck(filter, 3, 'string')
+
+	local filterTable = filtersTable[filter]
+	local pipeFilters = activeFilters[pipe]
+	local ref = filterTable and pipeFilters and pipeFilters[filterTable[1]]
+	if(ref) then
+		for _, func in next, ref do
+			if(func == filterTable) then
+				return true
+			end
+		end
+	end
+
+	return false
+end
+
+function Glow:GetNumFilters()
 	return numFilters
 end
 
