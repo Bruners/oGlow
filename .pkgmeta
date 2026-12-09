@@ -1,0 +1,9 @@
+package-as: Glow
+
+ignore:
+  - .github
+  - assets
+  - README.md
+  - media/*.png
+
+license-output: LICENSE
