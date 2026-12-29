@@ -4,13 +4,18 @@ local L = ns.L
 
 local _E
 local hook
+local hookSendInstalled = false
 local stack = {}
 local sendButtons = {}
 local inboxButtons = {}
 local openButtons = {}
 
-local send = function(self)
-	if(not SendMailFrame or (not SendMailFrame:IsShown() and _E)) then return end
+local send = function(self, fromHook)
+	if(not SendMailFrame) then return end
+	if(_E) then
+		local visible = SendMailFrame:IsShown() or (fromHook and MailFrame and MailFrame:IsShown())
+		if(not visible) then return end
+	end
 
 	for i=1, ATTACHMENTS_MAX_SEND or 12 do
 		local slotLink = _E and GetSendMailItemLink(i)
@@ -40,15 +45,23 @@ local inbox = function()
 		end
 		if(slotFrame) then
 			if(_E and index <= numItems) then
-				for j=1, ATTACHMENTS_MAX_RECEIVE or 16 do
-					local attachLink = GetInboxItemLink(index, j)
-					if(attachLink) then
-						table.insert(stack, attachLink)
+				local _, _, _, _, _, _, _, itemCount, _, _, _, _, _, _, firstItemLink = GetInboxHeaderInfo(index)
+				if(not itemCount or itemCount == 0) then
+					Glow:CallFilters('mail', slotFrame, nil)
+				elseif(itemCount == 1 and firstItemLink) then
+					Glow:CallFilters('mail', slotFrame, firstItemLink)
+				else
+					for j=1, ATTACHMENTS_MAX_RECEIVE or 16 do
+						local attachLink = GetInboxItemLink(index, j)
+						if(attachLink) then
+							table.insert(stack, attachLink)
+							if(#stack >= itemCount) then break end
+						end
 					end
-				end
 
-				Glow:CallFilters('mail', slotFrame, unpack(stack))
-				wipe(stack)
+					Glow:CallFilters('mail', slotFrame, unpack(stack))
+					wipe(stack)
+				end
 			else
 				Glow:CallFilters('mail', slotFrame, nil)
 			end
@@ -90,15 +103,11 @@ local hookInbox = function(...)
 end
 
 local hookSend = function(...)
-	if(_E) then return send(Glow) end
+	if(_E) then return send(Glow, true) end
 end
 
 local enable = function(self)
 	_E = true
-
-	self:RegisterEvent('MAIL_SHOW', send)
-	self:RegisterEvent('MAIL_SEND_INFO_UPDATE', send)
-	self:RegisterEvent('MAIL_SEND_SUCCESS', send)
 
 	if(not hook) then
 		if(OpenMailFrame and OpenMailFrame.Update) then
@@ -109,8 +118,15 @@ local enable = function(self)
 		end
 		if(SendMailFrame_Update) then
 			hooksecurefunc("SendMailFrame_Update", hookSend)
+			hookSendInstalled = true
 		end
 		hook = true
+	end
+
+	if(not hookSendInstalled) then
+		self:RegisterEvent('MAIL_SHOW', send)
+		self:RegisterEvent('MAIL_SEND_INFO_UPDATE', send)
+		self:RegisterEvent('MAIL_SEND_SUCCESS', send)
 	end
 end
 

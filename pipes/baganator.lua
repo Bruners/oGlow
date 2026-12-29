@@ -7,7 +7,7 @@ if(not Baganator and not (C_AddOns.DoesAddOnExist("Baganator") and C_AddOns.GetA
 end
 
 local GetItemQualityByID = C_Item.GetItemQualityByID
-local GetItemInfo = C_Item.GetItemInfo
+local IsItemDataCachedByID = C_Item.IsItemDataCachedByID
 
 local _E
 local registered = false
@@ -42,7 +42,7 @@ local function onUpdate(cornerFrame, details)
 		return clearCorner(cornerFrame)
 	end
 
-	if(details.quality == nil and GetItemQualityByID(item) == nil and select(3, GetItemInfo(item)) == nil) then
+	if(details.quality == nil and not (IsItemDataCachedByID and IsItemDataCachedByID(item)) and GetItemQualityByID(item) == nil) then
 		return nil
 	end
 

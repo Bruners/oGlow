@@ -8,12 +8,17 @@ end
 
 local _E
 local hooked = false
+local cachedItemFrame
 local seenItems = setmetatable({}, { __mode = 'k' })
+local visited = {}
 
 local function getItemFrameModule()
+	if(cachedItemFrame) then return cachedItemFrame end
+
 	local AceAddon = LibStub and LibStub('AceAddon-3.0', true)
 	local bb = AceAddon and AceAddon:GetAddon('BetterBags', true)
-	return bb and bb.GetModule and bb:GetModule('ItemFrame', true)
+	cachedItemFrame = bb and bb.GetModule and bb:GetModule('ItemFrame', true)
+	return cachedItemFrame
 end
 
 local function getDecoration(item)
@@ -75,33 +80,36 @@ local function applyItem(item)
 end
 
 local update = function(self)
-	local visited = {}
+	wipe(visited)
 	local itemFrame = getItemFrameModule()
 
-	for item in next, seenItems do
-		if(not visited[item]) then
-			visited[item] = true
-			applyItem(item)
+	local function visit(item)
+		if(visited[item]) then return end
+		visited[item] = true
+		if(_E) then
+			local dec = getDecoration(item)
+			if(not dec or not dec:IsVisible()) then return end
 		end
+		applyItem(item)
+	end
+
+	for item in next, seenItems do
+		visit(item)
 	end
 
 	if(itemFrame and itemFrame.activeItems) then
 		for item in next, itemFrame.activeItems do
-			if(not visited[item]) then
-				visited[item] = true
-				applyItem(item)
-			end
+			visit(item)
 		end
 	end
 
 	if(itemFrame and itemFrame.buttonsBySlotkey) then
 		for _, item in next, itemFrame.buttonsBySlotkey do
-			if(not visited[item]) then
-				visited[item] = true
-				applyItem(item)
-			end
+			visit(item)
 		end
 	end
+
+	wipe(visited)
 end
 
 local function doHook()

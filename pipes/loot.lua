@@ -20,6 +20,22 @@ local update = function()
 	end
 end
 
+local updateSlot = function(self, event, slotIndex)
+	if(not LootFrame or not LootFrame.ScrollBox or not LootFrame:IsShown()) then return end
+
+	if(slotIndex == nil) then
+		return update()
+	end
+
+	for _, frame in LootFrame.ScrollBox:EnumerateFrames() do
+		if(frame.Item and frame.GetSlotIndex and frame:GetSlotIndex() == slotIndex) then
+			local itemLink = _E and GetLootSlotLink(slotIndex)
+			Glow:CallFilters('loot', frame.Item, itemLink)
+			break
+		end
+	end
+end
+
 local enable = function(self)
 	_E = true
 
@@ -30,9 +46,11 @@ local enable = function(self)
 		hook = true
 	end
 
-	self:RegisterEvent('LOOT_OPENED', update)
-	self:RegisterEvent('LOOT_SLOT_CLEARED', update)
-	self:RegisterEvent('LOOT_SLOT_CHANGED', update)
+	if(not hook) then
+		self:RegisterEvent('LOOT_OPENED', update)
+		self:RegisterEvent('LOOT_SLOT_CLEARED', update)
+	end
+	self:RegisterEvent('LOOT_SLOT_CHANGED', updateSlot)
 end
 
 local disable = function(self)
@@ -40,7 +58,7 @@ local disable = function(self)
 
 	self:UnregisterEvent('LOOT_OPENED', update)
 	self:UnregisterEvent('LOOT_SLOT_CLEARED', update)
-	self:UnregisterEvent('LOOT_SLOT_CHANGED', update)
+	self:UnregisterEvent('LOOT_SLOT_CHANGED', updateSlot)
 end
 
 Glow:RegisterPipe('loot', enable, disable, update, L.PIPE_LOOT_NAME, L.PIPE_LOOT_DESC)

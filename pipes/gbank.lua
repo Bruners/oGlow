@@ -8,20 +8,28 @@ local hook
 local pipe = function()
 	if(not GuildBankFrame or (not GuildBankFrame:IsShown() and _E)) then return end
 
-	local tab = GetCurrentGuildBankTab()
-	local perCol = NUM_SLOTS_PER_GUILDBANK_GROUP or 14
-	for i=1, MAX_GUILDBANK_SLOTS_PER_TAB or 98 do
-		local index = math.fmod(i, perCol)
-		if(index == 0) then
-			index = perCol
-		end
-		local column = math.ceil((i-0.5)/perCol)
+	local columns = GuildBankFrame.Columns
+	if(not columns) then return end
 
-		local col = GuildBankFrame.Columns and GuildBankFrame.Columns[column]
-		local slotFrame = col and col.Buttons and col.Buttons[index]
-		if(slotFrame) then
-			local slotLink = (_E and tab and tab > 0) and GetGuildBankItemLink(tab, i)
-			Glow:CallFilters('gbank', slotFrame, slotLink)
+	local tab = GetCurrentGuildBankTab()
+	local validTab = _E and tab and tab > 0
+	local perCol = NUM_SLOTS_PER_GUILDBANK_GROUP or 14
+	local maxSlots = MAX_GUILDBANK_SLOTS_PER_TAB or 98
+	local numCols = math.ceil(maxSlots / perCol)
+	local slotIndex = 0
+
+	for column = 1, numCols do
+		local col = columns[column]
+		local buttons = col and col.Buttons
+		for index = 1, perCol do
+			slotIndex = slotIndex + 1
+			if(slotIndex > maxSlots) then return end
+
+			local slotFrame = buttons and buttons[index]
+			if(slotFrame) then
+				local slotLink = validTab and GetGuildBankItemLink(tab, slotIndex)
+				Glow:CallFilters('gbank', slotFrame, slotLink)
+			end
 		end
 	end
 end

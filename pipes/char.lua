@@ -30,6 +30,18 @@ local slots = {
 	[19] = "Tabard",
 }
 
+local function getSlotFrame(slotID)
+	local slotName = slots[slotID]
+	if(not slotName) then return nil end
+
+	local slotFrame = slotFrames[slotID]
+	if(not slotFrame) then
+		slotFrame = _G['Character' .. slotName .. 'Slot']
+		slotFrames[slotID] = slotFrame
+	end
+	return slotFrame
+end
+
 local updateSlot = function(slotFrame, slotID)
 	if(not slotFrame) then return end
 
@@ -39,26 +51,28 @@ end
 
 local update = function(self)
 	if(CharacterFrame and (CharacterFrame:IsShown() or not _E)) then
-		for key, slotName in pairs(slots) do
-			local slotFrame = slotFrames[key]
-			if(not slotFrame) then
-				slotFrame = _G['Character' .. slotName .. 'Slot']
-				slotFrames[key] = slotFrame
-			end
-			updateSlot(slotFrame, key)
+		for key in pairs(slots) do
+			updateSlot(getSlotFrame(key), key)
 		end
 	end
 end
 
+local PLAYER_EQUIPMENT_CHANGED = function(self, event, slotID)
+	if(_E and CharacterFrame and CharacterFrame:IsShown() and slotID and slots[slotID]) then
+		updateSlot(getSlotFrame(slotID), slotID)
+	end
+end
+
 local UNIT_INVENTORY_CHANGED = function(self, event, unit)
-	if(unit == 'player') then
-		update(self)
+	if(_E and unit == 'player' and CharacterFrame and CharacterFrame:IsShown()) then
+		updateSlot(getSlotFrame(0), 0)
 	end
 end
 
 local enable = function(self)
 	_E = true
 
+	self:RegisterEvent('PLAYER_EQUIPMENT_CHANGED', PLAYER_EQUIPMENT_CHANGED)
 	self:RegisterEvent('UNIT_INVENTORY_CHANGED', UNIT_INVENTORY_CHANGED)
 
 	if(not hook) then
@@ -68,23 +82,13 @@ local enable = function(self)
 			end)
 		end
 
-		if(PaperDollItemSlotButton_Update) then
-			hooksecurefunc('PaperDollItemSlotButton_Update', function(slot)
-				if(_E and slot and CharacterFrame and CharacterFrame:IsShown()) then
-					local id = slot:GetID()
-					if(id and slots[id]) then
-						updateSlot(slot, id)
-					end
-				end
-			end)
-		end
-
 		hook = true
 	end
 end
 
 local disable = function(self)
 	_E = nil
+	self:UnregisterEvent('PLAYER_EQUIPMENT_CHANGED', PLAYER_EQUIPMENT_CHANGED)
 	self:UnregisterEvent('UNIT_INVENTORY_CHANGED', UNIT_INVENTORY_CHANGED)
 end
 

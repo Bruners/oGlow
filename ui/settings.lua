@@ -30,12 +30,6 @@ local function scheduleRefreshActivePipes()
 	end)
 end
 
-local function refreshAllPipes()
-	for pipe in Glow.IteratePipes() do
-		Glow:UpdatePipe(pipe)
-	end
-end
-
 local function sanitizeVarSegment(str)
 	return (tostring(str):gsub("[^%w_]", "_"):upper())
 end
@@ -164,7 +158,7 @@ function ns.RegisterSettings()
 						Glow:UnregisterFilterOnPipe(pipe, filterID)
 					end
 				end
-				refreshAllPipes()
+				refreshActivePipes()
 			end
 		)
 		Settings.CreateCheckbox(category, setting, entry.desc)

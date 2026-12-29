@@ -9,8 +9,15 @@ local pipesTable = ns.pipesTable
 local filtersTable = ns.filtersTable
 local displaysTable = ns.displaysTable
 
+local type, next, select = type, next, select
+
 local optionCallbacks = {}
 local activeFilters = ns.activeFilters
+
+local glowGen = 1
+function ns.BumpGlowGeneration()
+	glowGen = glowGen + 1
+end
 
 local upgradePath = {
 	[0] = function(db)
@@ -134,8 +141,28 @@ function Glow:CallFilters(pipe, frame, ...)
 		argcheck(pipe, 2, 'string')
 	end
 
-	if(not pipesTable[pipe]) then return nil, 'Pipe does not exist.' end
+	local pipeRef = pipesTable[pipe]
+	if(not pipeRef) then return nil, 'Pipe does not exist.' end
+	if(not frame) then return end
 
+	local argc = select('#', ...)
+	local item = (argc <= 1) and (...) or nil
+
+	-- Fast path for empty slots that have no active glow.
+	if(argc <= 1 and item == nil and not frame._glowActive) then
+		return
+	end
+
+	-- Skip redundant filter evaluation for unchanged single-item slots.
+	if(argc <= 1 and frame._glowGen == glowGen and frame._glowPipe == pipe and frame._glowItem == item) then
+		if(frame._glowActive and pipeRef.group == 'addons' and ns.SyncBorderSize) then
+			ns.SyncBorderSize(frame)
+		end
+		return
+	end
+
+	local anyActive = false
+	local allResolved = true
 	local ref = activeFilters[pipe]
 	if(ref) then
 		for display, filters in next, ref do
@@ -147,13 +174,28 @@ function Glow:CallFilters(pipe, frame, ...)
 				displayFunc(frame, nil)
 			else
 				for i=1, count do
-					local func = filters[i][2]
+					local result = filters[i][2](...)
+					if(result == nil) then
+						allResolved = false
+					end
 
 					-- drop out of the loop if we actually do something nifty on a frame.
-					if(displayFunc(frame, func(...))) then break end
+					if(displayFunc(frame, result)) then
+						anyActive = true
+						break
+					end
 				end
 			end
 		end
+	end
+
+	frame._glowActive = anyActive
+	if(argc <= 1 and (item == nil or anyActive or allResolved)) then
+		frame._glowPipe = pipe
+		frame._glowGen = glowGen
+		frame._glowItem = item
+	else
+		frame._glowItem = nil
 	end
 end
 
@@ -164,6 +206,7 @@ function Glow:RegisterOptionCallback(func)
 end
 
 function Glow:CallOptionCallbacks()
+	glowGen = glowGen + 1
 	for _, func in next, optionCallbacks do
 		func(GlowDB)
 	end

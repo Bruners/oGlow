@@ -8,6 +8,8 @@ eventFrame:SetScript('OnEvent', function(self, event, ...)
 	return Glow[event](Glow, event, ...)
 end)
 
+local safeCall = securecallfunction
+
 local dispatchScratch = {}
 local dispatchInUse = false
 
@@ -29,7 +31,11 @@ local eventMetatable = {
 		for i = 1, count do
 			local func = snapshot[i]
 			snapshot[i] = nil
-			func(self, ...)
+			if(safeCall) then
+				safeCall(func, self, ...)
+			else
+				func(self, ...)
+			end
 		end
 
 		if(not reentrant) then

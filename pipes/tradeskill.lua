@@ -2,11 +2,14 @@ local _, ns = ...
 local Glow = ns.Glow
 local L = ns.L
 
+local IsItemDataCachedByID = C_Item.IsItemDataCachedByID
+local GetItemQualityByID = C_Item.GetItemQualityByID
+
 local _E
 local hookForm
 local hookTemplates
 local hookedMixinSetReagent
-local hookedButtons = {}
+local hookedButtons = setmetatable({}, { __mode = 'k' })
 
 local applyItemGlow = function(frame, item)
 	if(not frame) then return end
@@ -24,8 +27,9 @@ local applyItemGlow = function(frame, item)
 
 	-- Item data for uncached numeric itemIDs may arrive asynchronously after SetReagent.
 	if(type(item) == 'number'
-		and C_Item.GetItemQualityByID(item) == nil
-		and select(3, C_Item.GetItemInfo(item)) == nil
+		and not (frame.GlowBorder and frame.GlowBorder._shown)
+		and not (IsItemDataCachedByID and IsItemDataCachedByID(item))
+		and GetItemQualityByID(item) == nil
 		and Item and Item.CreateFromItemID) then
 		local itemObj = Item:CreateFromItemID(item)
 		itemObj:ContinueOnItemLoad(function()
@@ -105,10 +109,12 @@ local updateSlot = function(slot)
 	updateReagentButton(slot.Button)
 end
 
-local updateForm = function(form)
+local updateForm = function(form, skipOutput)
 	if(not form) then return end
 
-	updateOutput(form)
+	if(not skipOutput) then
+		updateOutput(form)
+	end
 
 	if(form.reagentSlotPool) then
 		for slot in form.reagentSlotPool:EnumerateActive() do
@@ -158,7 +164,7 @@ local doHook = function()
 	if(form and not hookForm) then
 		if(form.Init) then
 			hooksecurefunc(form, 'Init', function(f)
-				if(_E) then updateForm(f) end
+				if(_E) then updateForm(f, hookTemplates) end
 			end)
 		end
 
@@ -181,13 +187,16 @@ local function ADDON_LOADED(self, event, addon)
 end
 
 local function TRADE_SKILL_SHOW(self)
+	local wasHooked = hookForm
 	if(doHook()) then
 		self:UnregisterEvent('ADDON_LOADED', ADDON_LOADED)
 	end
 
-	local form = ProfessionsFrame and ProfessionsFrame.CraftingPage and ProfessionsFrame.CraftingPage.SchematicForm
-	if(form and _E) then
-		updateForm(form)
+	if(wasHooked) then
+		local form = ProfessionsFrame and ProfessionsFrame.CraftingPage and ProfessionsFrame.CraftingPage.SchematicForm
+		if(form and _E) then
+			updateForm(form)
+		end
 	end
 end
 

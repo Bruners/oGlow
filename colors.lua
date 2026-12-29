@@ -45,6 +45,10 @@ function Glow:RegisterColor(name, r, g, b)
 		GlowDB.Colors[name] = {r, g, b}
 	end
 
+	if(ns.BumpGlowGeneration) then
+		ns.BumpGlowGeneration()
+	end
+
 	return true
 end
 
@@ -55,6 +59,10 @@ function Glow:ResetColor(name)
 		GlowDB.Colors[name] = nil
 	end
 	rawset(colorTable, name, nil)
+
+	if(ns.BumpGlowGeneration) then
+		ns.BumpGlowGeneration()
+	end
 
 	local color = colorTable[name]
 	if(color) then

@@ -61,6 +61,10 @@ function Glow:EnablePipe(pipe)
 			GlowDB.EnabledPipes[pipe] = true
 		end
 
+		if(ns.BumpGlowGeneration) then
+			ns.BumpGlowGeneration()
+		end
+
 		return true
 	end
 end
@@ -75,6 +79,10 @@ function Glow:DisablePipe(pipe)
 
 		if(GlowDB and GlowDB.EnabledPipes) then
 			GlowDB.EnabledPipes[pipe] = nil
+		end
+
+		if(ns.BumpGlowGeneration) then
+			ns.BumpGlowGeneration()
 		end
 
 		return true
@@ -93,6 +101,9 @@ function Glow:UpdatePipe(pipe)
 
 	local ref = pipesTable[pipe]
 	if(ref) then
+		if(ns.BumpGlowGeneration) then
+			ns.BumpGlowGeneration()
+		end
 		ref.update(self)
 
 		return true

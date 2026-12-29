@@ -6,4 +6,8 @@ ignore:
   - README.md
   - media/*.png
 
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 license-output: LICENSE

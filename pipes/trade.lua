@@ -44,23 +44,30 @@ local enable = function(self)
 	_E = true
 
 	if(not hook) then
+		local hookedPlayer = false
+		local hookedTarget = false
+
 		if(TradeFrame_UpdatePlayerItem) then
 			hooksecurefunc('TradeFrame_UpdatePlayerItem', function(id)
 				if(_E and id) then player(Glow, nil, id) end
 			end)
+			hookedPlayer = true
 		end
 		if(TradeFrame_UpdateTargetItem) then
 			hooksecurefunc('TradeFrame_UpdateTargetItem', function(id)
 				if(_E and id) then target(Glow, nil, id) end
 			end)
+			hookedTarget = true
 		end
-		hook = true
+		hook = hookedPlayer and hookedTarget
 	end
 
-	self:RegisterEvent('TRADE_UPDATE', update)
-	self:RegisterEvent('TRADE_SHOW', update)
-	self:RegisterEvent("TRADE_PLAYER_ITEM_CHANGED", player)
-	self:RegisterEvent("TRADE_TARGET_ITEM_CHANGED", target)
+	if(not hook) then
+		self:RegisterEvent('TRADE_UPDATE', update)
+		self:RegisterEvent('TRADE_SHOW', update)
+		self:RegisterEvent("TRADE_PLAYER_ITEM_CHANGED", player)
+		self:RegisterEvent("TRADE_TARGET_ITEM_CHANGED", target)
+	end
 end
 
 local disable = function(self)

@@ -6,6 +6,7 @@ if(C_AddOns.DoesAddOnExist("Fizzle") and C_AddOns.GetAddOnEnableState("Fizzle") 
 
 local _E
 local hook
+local visibilityHooked
 local slotFrames = {}
 local slots = {
 	"Head", "Neck", "Shoulder", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrist",
@@ -26,16 +27,20 @@ local _MISSING = {}
 local pollFrame = CreateFrame'Frame'
 pollFrame:Hide()
 
+local MAX_POLL_TICKS = 20
 local elapsedTime = 0
+local pollTicks = 0
 pollFrame:SetScript('OnUpdate', function(self, elapsed)
 	elapsedTime = elapsedTime + elapsed
 
 	if(elapsedTime >= 0.5) then
 		elapsedTime = 0
+		pollTicks = pollTicks + 1
 
 		local unit = InspectFrame and InspectFrame.unit
 		if(not _E or not InspectFrame or not InspectFrame:IsShown() or not unit) then
 			self:Hide()
+			pollTicks = 0
 			table.wipe(_MISSING)
 			return
 		end
@@ -49,8 +54,10 @@ pollFrame:SetScript('OnUpdate', function(self, elapsed)
 			end
 		end
 
-		if(not next(_MISSING)) then
+		if(not next(_MISSING) or pollTicks >= MAX_POLL_TICKS) then
 			self:Hide()
+			pollTicks = 0
+			table.wipe(_MISSING)
 		end
 	end
 end)
@@ -59,19 +66,25 @@ local update = function(self)
 	if(not InspectFrame or (not InspectFrame:IsShown() and _E)) then return end
 
 	local unit = InspectFrame.unit
+	local hasMissing = false
 	for i, slotName in next, slots do
 		local slotFrame = getSlotFrame(i, slotName)
 		if(slotFrame) then
 			local itemLink = unit and GetInventoryItemLink(unit, i)
-			local itemTexture = unit and GetInventoryItemTexture(unit, i)
 
-			if(_E and itemTexture and not itemLink) then
+			if(_E and unit and not itemLink and GetInventoryItemTexture(unit, i)) then
 				_MISSING[i] = slotName
-				pollFrame:Show()
+				hasMissing = true
 			end
 
 			Glow:CallFilters('inspect', slotFrame, _E and itemLink)
 		end
+	end
+
+	if(hasMissing) then
+		pollTicks = 0
+		elapsedTime = 0
+		pollFrame:Show()
 	end
 end
 
@@ -81,12 +94,39 @@ local UNIT_INVENTORY_CHANGED = function(self, event, unit)
 	end
 end
 
+local function registerVisibilityEvents(self)
+	self:RegisterEvent("PLAYER_TARGET_CHANGED", update)
+	self:RegisterEvent('UNIT_INVENTORY_CHANGED', UNIT_INVENTORY_CHANGED)
+end
+
+local function unregisterVisibilityEvents(self)
+	self:UnregisterEvent('PLAYER_TARGET_CHANGED', update)
+	self:UnregisterEvent('UNIT_INVENTORY_CHANGED', UNIT_INVENTORY_CHANGED)
+	pollFrame:Hide()
+	pollTicks = 0
+	table.wipe(_MISSING)
+end
+
 local registerHooks = function(self)
 	if(not InspectFrame) then return false end
 
-	self:RegisterEvent("PLAYER_TARGET_CHANGED", update)
-	self:RegisterEvent('UNIT_INVENTORY_CHANGED', UNIT_INVENTORY_CHANGED)
 	self:RegisterEvent('INSPECT_READY', update)
+
+	if(not visibilityHooked) then
+		InspectFrame:HookScript('OnShow', function()
+			if(_E) then
+				registerVisibilityEvents(Glow)
+			end
+		end)
+		InspectFrame:HookScript('OnHide', function()
+			unregisterVisibilityEvents(Glow)
+		end)
+		visibilityHooked = true
+	end
+
+	if(InspectFrame:IsShown()) then
+		registerVisibilityEvents(self)
+	end
 
 	if(not hook and InspectPaperDollItemSlotButton_Update) then
 		hooksecurefunc('InspectPaperDollItemSlotButton_Update', function(button)
@@ -119,13 +159,10 @@ end
 
 local disable = function(self)
 	_E = nil
-	pollFrame:Hide()
-	table.wipe(_MISSING)
 
 	self:UnregisterEvent('ADDON_LOADED', ADDON_LOADED)
-	self:UnregisterEvent('PLAYER_TARGET_CHANGED', update)
-	self:UnregisterEvent('UNIT_INVENTORY_CHANGED', UNIT_INVENTORY_CHANGED)
 	self:UnregisterEvent('INSPECT_READY', update)
+	unregisterVisibilityEvents(self)
 end
 
 Glow:RegisterPipe('inspect', enable, disable, update, L.PIPE_INSPECT_NAME, L.PIPE_INSPECT_DESC)

@@ -6,6 +6,18 @@ local colorTable = ns.colorTable
 local SQUARE_TEXTURE = "Interface\\Buttons\\UI-ActionButton-Border"
 local CIRCLE_TEXTURE = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"
 
+local function syncBorderSize(bc, target, isCircular)
+	local w, h = target:GetSize()
+	local scale = isCircular and (68 / 53) or (70 / 37)
+	local fallback = isCircular and 68 or 70
+	local bw = (w and w > 0) and (w * scale) or fallback
+	local bh = (h and h > 0) and (h * scale) or fallback
+	if(bc._w ~= bw or bc._h ~= bh) then
+		bc:SetSize(bw, bh)
+		bc._w, bc._h = bw, bh
+	end
+end
+
 local createBorder = function(self, point)
 	local isCircular = (self.glowShape == 'circle') or (self.CircleMask ~= nil)
 	local target = point or self.glowTarget or (isCircular and self.Icon) or self
@@ -22,7 +34,12 @@ local createBorder = function(self, point)
 		bc:SetAlpha(.8)
 
 		bc:SetPoint("CENTER", target)
+		bc._target = target
 		self.GlowBorder = bc
+	elseif(bc._target ~= target) then
+		bc:ClearAllPoints()
+		bc:SetPoint("CENTER", target)
+		bc._target = target
 	end
 
 	if(bc._circular ~= isCircular) then
@@ -30,17 +47,27 @@ local createBorder = function(self, point)
 		bc._circular = isCircular
 	end
 
-	local w, h = target:GetSize()
-	local scale = isCircular and (68 / 53) or (70 / 37)
-	local fallback = isCircular and 68 or 70
-	local bw = (w and w > 0) and (w * scale) or fallback
-	local bh = (h and h > 0) and (h * scale) or fallback
-	if(bc._w ~= bw or bc._h ~= bh) then
-		bc:SetSize(bw, bh)
-		bc._w, bc._h = bw, bh
-	end
+	syncBorderSize(bc, target, isCircular)
 
 	return bc
+end
+
+function ns.SyncBorderSize(frame)
+	local bc = frame and frame.GlowBorder
+	if(not bc or not bc._shown) then return end
+
+	local isCircular = (frame.glowShape == 'circle') or (frame.CircleMask ~= nil)
+	local target = frame.glowTarget or (isCircular and frame.Icon) or frame
+	if(bc._target ~= target) then
+		bc:ClearAllPoints()
+		bc:SetPoint("CENTER", target)
+		bc._target = target
+	end
+	if(bc._circular ~= isCircular) then
+		bc:SetTexture(isCircular and CIRCLE_TEXTURE or SQUARE_TEXTURE)
+		bc._circular = isCircular
+	end
+	syncBorderSize(bc, target, isCircular)
 end
 
 local borderDisplay = function(frame, color)

@@ -20,11 +20,14 @@ local quality = function(...)
 	local count = select('#', ...)
 	if(count == 1) then
 		local itemLink = ...
-		local itemQuality = itemLink and getItemQuality(itemLink)
-		if(itemQuality and itemQuality > threshold) then
+		if(not itemLink) then return nil end
+
+		local itemQuality = getItemQuality(itemLink)
+		if(itemQuality == nil) then return nil end
+		if(itemQuality > threshold) then
 			return itemQuality
 		end
-		return
+		return false
 	end
 
 	local best = -1

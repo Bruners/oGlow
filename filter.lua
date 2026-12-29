@@ -71,20 +71,33 @@ function Glow:RegisterFilterOnPipe(pipe, filter)
 		GlowDB.EnabledFilters[filter][pipe] = true
 	end
 
+	if(ns.BumpGlowGeneration) then
+		ns.BumpGlowGeneration()
+	end
+
 	return true
 end
 
 Glow.IterateFiltersOnPipe = function(pipe)
 	local t = activeFilters[pipe]
-	return coroutine.wrap(function()
-		if(t) then
-			for _, sub in next, t do
-				for k, v in next, sub do
-					coroutine.yield(v[3], v[1], v[4])
-				end
+	local displayKey, sub
+	local index = 0
+	return function()
+		if(not t) then return end
+		while(true) do
+			if(not sub) then
+				displayKey, sub = next(t, displayKey)
+				if(not displayKey) then return end
+				index = 0
 			end
+			index = index + 1
+			local v = sub[index]
+			if(v) then
+				return v[3], v[1], v[4]
+			end
+			sub = nil
 		end
-	end)
+	end
 end
 
 function Glow:UnregisterFilterOnPipe(pipe, filter)
@@ -103,6 +116,10 @@ function Glow:UnregisterFilterOnPipe(pipe, filter)
 				table.remove(ref, k)
 				if(GlowDB and GlowDB.EnabledFilters and GlowDB.EnabledFilters[filter]) then
 					GlowDB.EnabledFilters[filter][pipe] = nil
+				end
+
+				if(ns.BumpGlowGeneration) then
+					ns.BumpGlowGeneration()
 				end
 
 				return true
